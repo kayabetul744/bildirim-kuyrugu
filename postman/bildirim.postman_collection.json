@@ -1,0 +1,395 @@
+{
+  "info": {
+    "name": "Bildirim Kuyruğu API",
+    "description": "Olay gönderme, toplama, okundu bilgisi ve kuyruk durumu.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Olaylar",
+      "item": [
+        {
+          "name": "Can beğendi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{eventId}}\",\n  \"type\": \"like\",\n  \"actor\": \"can\",\n  \"recipient\": \"{{user}}\",\n  \"subject\": \"gonderi-42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 202\", () => pm.response.to.have.status(202));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"yeni olay\", () => pm.expect(b.duplicate).to.be.false);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"user\", \"ada_\" + Date.now());",
+                  "pm.collectionVariables.set(\"eventId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aynı olay tekrar geldi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{eventId}}\",\n  \"type\": \"like\",\n  \"actor\": \"can\",\n  \"recipient\": \"{{user}}\",\n  \"subject\": \"gonderi-42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 202\", () => pm.response.to.have.status(202));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"tekrar olduğu bildirildi\", () => pm.expect(b.duplicate).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ece beğendi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"type\": \"like\",\n  \"actor\": \"ece\",\n  \"recipient\": \"{{user}}\",\n  \"subject\": \"gonderi-42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 202\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kendine bildirim",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"type\": \"like\",\n  \"actor\": \"{{user}}\",\n  \"recipient\": \"{{user}}\",\n  \"subject\": \"gonderi-42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Bildirimler",
+      "item": [
+        {
+          "name": "Tek bildirimde toplandı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User",
+                "value": "{{user}}"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"tek satır, iki kişi\", () => { pm.expect(b.data).to.have.length(1); pm.expect(b.data[0].actors).to.eql(2); });",
+                  "pm.test(\"mesaj\", () => pm.expect(b.data[0].message).to.eql(\"ece ve 1 kişi daha gönderini beğendi\"));",
+                  "pm.collectionVariables.set(\"id\", b.data[0].id);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// İşçi arka planda çalışır; kuyruğun boşalması için beklenir.",
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Okunmamış sayısı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User",
+                "value": "{{user}}"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/notifications/unread-count"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"1 okunmamış\", () => pm.expect(b.unread).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Başkası okundu yapamaz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User",
+                "value": "can"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/notifications/read",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"ids\": [{{id}}] }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"0 kayıt\", () => pm.expect(b.updated).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Okundu yap",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-User",
+                "value": "{{user}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/notifications/read",
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"ids\": [{{id}}] }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"1 kayıt\", () => pm.expect(b.updated).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sayaç sıfırlandı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User",
+                "value": "{{user}}"
+              }
+            ],
+            "url": "{{baseUrl}}/v1/notifications/unread-count"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test(\"0 okunmamış\", () => pm.expect(b.unread).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Başlıksız istek",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Kuyruk",
+      "item": [
+        {
+          "name": "Kuyruk boş",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/internal/queue"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"durum 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"bekleyen yok\", () => { pm.expect(b.outbox_waiting).to.eql(0); pm.expect(b.in_progress).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "user",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": ""
+    }
+  ]
+}

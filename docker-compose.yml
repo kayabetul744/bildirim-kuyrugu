@@ -1,0 +1,66 @@
+x-app: &app
+  build: { context: ., target: prod }
+  environment: &env
+    DATABASE_URL: postgresql://bildirim:bildirim@postgres:5432/bildirim
+    REDIS_URL: redis://redis:6379/0
+    PYTHONPATH: /srv
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  api:
+    <<: *app
+    ports: ["8083:8083"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8083/healthz')"]
+      interval: 2s
+      retries: 60
+
+  relay:
+    <<: *app
+    command: python -m app.run relay
+
+  worker: # çoğaltmak için: docker compose up -d --scale worker=4
+    <<: *app
+    command: python -m app.run worker
+
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: bildirim, POSTGRES_PASSWORD: bildirim, POSTGRES_DB: bildirim }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bildirim"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes # kuyruk yeniden başlatmada kaybolmasın
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # docker compose run --rm test
+  test:
+    <<: *app
+    profiles: [test]
+    build: { context: ., target: dev }
+    environment: { <<: *env, REDIS_URL: "redis://redis:6379/1" }
+    command: sh -c "ruff check . && pytest -v"
+
+  # docker compose run --rm newman
+  newman:
+    image: postman/newman:6-alpine
+    profiles: [test]
+    volumes: ["./postman:/etc/newman"]
+    command: run bildirim.postman_collection.json --env-var baseUrl=http://api:8083
+    depends_on:
+      api: { condition: service_healthy }
+      relay: { condition: service_started }
+      worker: { condition: service_started }
+
+  bench:
+    <<: *app
+    profiles: [test]
+    command: python scripts/bench.py
